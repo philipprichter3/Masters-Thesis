@@ -107,3 +107,26 @@ class Log:
 
         self.new_log_keys.clear()
         self.new_snapshot_keys.clear()
+
+# ======================================================================
+# ============================= SERIALIZATION ==========================
+# ======================================================================
+
+    def state_dict(self):
+
+        return {
+            "steps": self.steps,
+            "history": self.history,
+            "snapshots": self.snapshots,
+            "key_filters": self.key_filters,
+        }
+
+    def load_state_dict(self, state):
+
+        self.steps = state["steps"]
+        self.history = state["history"]
+        self.snapshots = state["snapshots"]
+        self.key_filters = state["key_filters"]
+
+        self.new_log_keys = list(self.history)
+        self.new_snapshot_keys = list(self.snapshots)

@@ -1,5 +1,6 @@
 
 import numpy as np
+import torch
 
 from logs.log import Log
 
@@ -97,3 +98,65 @@ class TrainingLogger:
         self._log.update(step)
 
         self._update_metrics.clear()
+
+    def redraw(self):
+
+        if self._log is None:
+            return
+
+        self._log.update(None)
+
+# ======================================================================
+# ============================= SERIALIZATION ==========================
+# ======================================================================
+
+    def state_dict(self):
+
+        return {
+            "log": (
+                self._log.state_dict()
+                if self._log is not None
+                else None
+            ),
+            "update_every": self.update_every,
+            "snapshot": self._snapshot,
+            "episode_history": self._episode_history,
+            "update_metrics": self._update_metrics,
+        }
+
+    def load_state_dict(self, state):
+
+        self.update_every = state["update_every"]
+
+        self._snapshot = state["snapshot"]
+        self._episode_history = state["episode_history"]
+        self._update_metrics = state["update_metrics"]
+
+        if state["log"] is not None:
+
+            if self._log is None:
+                self._log = Log()
+
+            self._log.load_state_dict(state["log"])
+
+        else:
+            self._log = None
+
+    def save(self, path):
+
+        torch.save(self.state_dict(), path)
+
+    @classmethod
+    def load(cls, path, hyper_params):
+
+        logger = cls(hyper_params)
+
+        state = torch.load(
+            path,
+            map_location="cpu",
+            weights_only=False,
+        )
+
+        logger.load_state_dict(state)
+
+        return logger
