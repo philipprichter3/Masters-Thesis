@@ -11,14 +11,13 @@ class Log:
 # ============================= INIT ============================
 # ======================================================================
 
-    def __init__(self, create_plot = False, update_every = 200, key_filters = None):
+    def __init__(self, create_plot = False, key_filters = None):
 
         self.steps = []
 
         self.history = {}
         self.snapshots = {}
 
-        self.update_every = update_every
         self.key_filters = key_filters
 
         self.new_log_keys = []
@@ -44,27 +43,25 @@ class Log:
 
     def log(self, step, **metrics):
 
-        if step % self.update_every != 0:
-
-            return
-
         metrics = self._filter(metrics)
+
+        if not metrics:
+            return
 
         new_keys = [k for k in metrics if k not in self.history]
 
         for key in new_keys:
+            self.history[key] = [np.nan] * len(self.steps)
 
-            if self.key_filters == {} or key in self.key_filters:
-        
-                self.history[key] = [np.nan] * len(self.steps)
+        if not self.steps or self.steps[-1] != step:
 
-        self.steps.append(step)
+            self.steps.append(step)
 
-        for key in self.history:
+            for key in self.history:
+                self.history[key].append(np.nan)
 
-            self.history[key].append(
-                float(metrics.get(key, np.nan))
-            )
+        for key, value in metrics.items():
+            self.history[key][-1] = float(value)
 
         self.new_log_keys.extend(new_keys)
 
@@ -101,10 +98,6 @@ class Log:
 # ======================================================================
 
     def update(self, step):
-
-        if step % self.update_every != 0:
-
-            return
 
         self.updated.send(
             self, 

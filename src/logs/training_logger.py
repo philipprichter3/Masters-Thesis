@@ -14,13 +14,14 @@ class TrainingLogger:
 
         self._log = (
             Log(
-                update_every=hyper_params["LOG_EVERY"],
                 create_plot=hyper_params["PLOT_LOG"],
                 key_filters=hyper_params["PLOT_LOG_FILTER"]
             )
             if hyper_params["USE_LOG"]
             else None
         )
+
+        self.update_every = hyper_params["LOG_EVERY"]
 
         self._snapshot = {}
         self._episode_history = []
@@ -82,6 +83,9 @@ class TrainingLogger:
     def update(self, step):
 
         if self._log is None:
+            return
+
+        if step % self.update_every != 0:
             return
 
         self._log.log(step, **self._update_metrics)

@@ -1,9 +1,13 @@
+from __future__ import annotations
+
 import math
+from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 from IPython.display import display
 
-from logs.log import Log
+if TYPE_CHECKING:
+    from logs.log import Log
 
 
 class Plot:
@@ -48,7 +52,12 @@ class Plot:
 
         for ax, (kind, key) in zip(axes.flat, keys):
 
-            line, = ax.plot([], [], lw=1.5)
+            line, = ax.plot(
+                [], [],
+                lw=1.5,
+                marker=".",
+                markersize=3
+            )
 
             ax.set_title(key)
             ax.set_xlabel(
