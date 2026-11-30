@@ -8,7 +8,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from IPython.display import display
 from matplotlib import rcParams
-from matplotlib.colors import to_hex
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import Normalize, to_hex
+from matplotlib.lines import Line2D
 
 #simple interactable plotter class for experiments, written mainly by LLM
 
@@ -25,9 +27,15 @@ class ExperimentPlotter:
         max_cols=3,
         fig_width=5,
         fig_height=3.5,
+        *,
+        runtime_experiments=None,
+        termination_times=None,
     ):
         self.experiments = experiments
         self.histories = experiment_histories
+        self.runtime_experiments = runtime_experiments if runtime_experiments is not None else experiments
+        self.termination_times = termination_times or {}
+        self.line_styles = {eid: ("-", "--", "-.", ":")[i % 4] for i, eid in enumerate(experiments)}
 
         self.max_cols = max_cols
         self.fig_width = fig_width
@@ -85,6 +93,16 @@ class ExperimentPlotter:
         self.experiment_controls = self._create_experiment_controls()
         self.save_controls = self._create_save_controls()
 
+        self.duration_checkbox = widgets.Checkbox(
+            value=False, description="Individual rollouts / termination times", indent=False,
+        )
+        self.stopping_checkbox = widgets.Checkbox(
+            value=True, description="Display early stopping fraction", indent=False,
+        )
+        self.stopping_checkbox.disabled = True
+        self.duration_stats = widgets.HTML()
+        self.duration_checkbox.observe(self._on_duration_change, names="value")
+        self.stopping_checkbox.observe(lambda _: self.update_plot(), names="value")
         self.update_plot()
 
 # ======================================================================
@@ -102,7 +120,7 @@ class ExperimentPlotter:
 
             histories = self.histories[experiment_id]
 
-            if not histories:
+            if not any(histories):
                 continue
 
             # Common time grid across all trajectories
@@ -249,7 +267,139 @@ class ExperimentPlotter:
             std = np.nanstd(values, axis=0)
         return reference_times, avg, std
 
+    def _on_duration_change(self, change):
+        enabled = change["new"]
+        self.highlight_dropdown.disabled = enabled
+        self.average_checkbox.disabled = enabled
+        self.stopping_checkbox.disabled = not enabled
+        self.update_plot()
+
+    def _get_tau(self, eid):
+        if eid in self.termination_times:
+            tau = self.termination_times[eid]
+        else:
+            cfg = self.runtime_experiments.get(eid, {})
+            env = cfg.get("env")
+            tau = getattr(env, "tau", None)
+            if tau is None:
+                tau = cfg.get("tau")
+        if tau is None:
+            return None
+        tau = float(tau)
+        return tau if np.isfinite(tau) else None
+
+    def _update_duration_plot(self):
+        self.fig.clear()
+        self.artists.clear()
+        self.axes_by_key.clear()
+        self.average_artists.clear()
+        self.winner_label.value = ""
+        keys = [key for key in self.keys if self.key_checkboxes[key].value]
+        show_stops = self.stopping_checkbox.value
+        rollouts = {}
+        for eid in self.experiments:
+            if not self.experiments[eid]["plot"]:
+                continue
+            curves = []
+            for h in self.histories.get(eid, []):
+                if not h:
+                    continue
+                t = np.asarray([entry["time"] for entry in h], dtype=float)
+                if np.isfinite(t[-1]):
+                    curves.append((t, h))
+            if curves:
+                rollouts[eid] = curves
+
+        stats = []
+        for eid, curves in rollouts.items():
+            ends = np.asarray([t[-1] for t, _ in curves])
+            tau = self._get_tau(eid)
+            name = escape(str(self.experiments[eid]["name"]))
+            text = (f"<b>{name}</b>: {len(ends)} rollouts | "
+                    f"termination time = {ends.mean():.4f} ± {ends.std():.4f} | "
+                    f"range [{ends.min():.4f}, {ends.max():.4f}]")
+            if tau is not None:
+                early = ends < tau - 1e-10
+                text += f" | τ = {tau:.4f} | early stops: {early.sum()}/{len(ends)}"
+                if early.any():
+                    text += f" | mean early stop: {ends[early].mean():.4f}"
+            else:
+                text += " | early stops unavailable (τ not supplied)"
+            stats.append(text)
+        self.duration_stats.value = "<br>".join(stats)
+
+        n = len(keys) + int(show_stops)
+        if not n or not rollouts:
+            self.fig.canvas.draw_idle()
+            return
+        ncols = min(self.max_cols, n)
+        nrows = math.ceil(n / ncols)
+        self.fig.set_size_inches(self.fig_width * ncols, self.fig_height * nrows + 1.0)
+        axes = self.fig.subplots(nrows, ncols, sharex=True, squeeze=False)
+        active_axes = list(axes.flat[:n])
+        for ax in axes.flat[n:]:
+            ax.set_visible(False)
+
+        ends = [t[-1] for curves in rollouts.values() for t, _ in curves]
+        lo, hi = min(ends), max(ends)
+        # Equal durations use the midpoint rather than an arbitrary extreme.
+        delta = max(abs(lo) * 1e-9, 1e-10)
+        norm = Normalize(lo if lo != hi else lo - delta, hi if lo != hi else hi + delta)
+        cmap = plt.get_cmap("coolwarm")
+        ordered = sorted(((t, h, eid) for eid, curves in rollouts.items()
+                          for t, h in curves), key=lambda item: item[0][-1], reverse=True)
+        for ax, key in zip(active_axes, keys):
+            self.axes_by_key[key] = ax
+            for rank, (t, h, eid) in enumerate(ordered):
+                y = np.asarray([entry.get(key, np.nan) for entry in h], dtype=float)
+                ax.plot(t, y, color=cmap(norm(t[-1])), ls=self.line_styles[eid],
+                        alpha=0.85, lw=1.3, zorder=2 + rank / max(1, len(ordered)))
+            ax.set_title(key)
+            ax.set_ylabel(key)
+
+        if show_stops:
+            ax = active_axes[-1]
+            self.axes_by_key["__stopping_fraction__"] = ax
+            for eid, curves in rollouts.items():
+                tau = self._get_tau(eid)
+                if tau is None:
+                    continue
+                ends_e = np.asarray([t[-1] for t, _ in curves])
+                early = np.sort(ends_e[ends_e < tau - 1e-10])
+                times = np.unique(np.concatenate([t[np.isfinite(t)] for t, _ in curves] + [np.array([tau])]))
+                fraction = np.searchsorted(early, times, side="right") / len(curves)
+                ax.step(times, fraction, where="post", color=self.colors[eid],
+                        ls=self.line_styles[eid], lw=1.8, label=self.experiments[eid]["name"])
+            ax.set_title("Early stopping fraction")
+            ax.set_ylabel("Fraction stopped early")
+            ax.set_ylim(0, 1.05)
+            if ax.lines:
+                ax.legend()
+            else:
+                ax.text(0.5, 0.5, "Supply τ to compute early stops", transform=ax.transAxes, ha="center")
+
+        for ax in active_axes:
+            ax.set_xlabel("Time")
+            ax.grid(alpha=0.25)
+        if keys:
+            handles = [Line2D([], [], color="black", ls=self.line_styles[eid],
+                              label=self.experiments[eid]["name"]) for eid in rollouts]
+            self.fig.legend(handles=handles, loc="upper center", ncol=min(4, len(handles)))
+            self.fig.tight_layout(rect=(0, 0.15, 1, 0.90))
+            cax = self.fig.add_axes([0.18, 0.055, 0.64, 0.025])
+            cb = self.fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), cax=cax,
+                                   orientation="horizontal", label="Termination time")
+            if lo == hi:
+                cb.set_ticks([lo])
+        else:
+            self.fig.tight_layout()
+        self.fig.canvas.draw_idle()
+
     def update_plot(self):
+        if self.duration_checkbox.value:
+            self._update_duration_plot()
+            return
+        self.duration_stats.value = ""
         visible_keys = [
             key for key in self.keys if self.key_checkboxes[key].value
         ]
@@ -501,6 +651,11 @@ class ExperimentPlotter:
             print("No quantities selected.")
             return
 
+        if self.duration_checkbox.value:
+            self.fig.savefig(filename, dpi=300, bbox_inches="tight", pad_inches=0.20)
+            print(f"Saved: {filename}")
+            return
+
         winner = self._highlight_winner()
         handles, labels = [], []
         for experiment_id, config in self.experiments.items():
@@ -610,6 +765,9 @@ class ExperimentPlotter:
                     self.winner_label,
 
                     self.average_checkbox,
+                    self.duration_checkbox,
+                    self.stopping_checkbox,
+                    self.duration_stats,
 
                     widgets.HTML("<b>Experiments</b>"),
                     self.experiment_controls,
