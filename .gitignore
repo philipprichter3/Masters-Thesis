@@ -9,9 +9,6 @@ venv/
 # VS Code settings
 .vscode
 
-#Experiments
-/experiments/
+#local
 /local/
 
-#Updates
-/updates/

@@ -21,7 +21,7 @@ ENV_REGISTRY = {
 }
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"
+EXPERIMENTS_DIR = PROJECT_ROOT / "local/experiments"
 
 # ======================================================================
 # ============================= SAVING ============================
