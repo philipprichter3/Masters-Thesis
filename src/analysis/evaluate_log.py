@@ -121,8 +121,9 @@ class LogPlotter:
     """Interactive comparison of scalar histories from one or more training logs."""
 
     def __init__(self, training_logger, max_cols=3, fig_width=5, fig_height=3.5):
-        import ipywidgets as widgets
         from collections.abc import Mapping
+
+        import ipywidgets as widgets
         from matplotlib.colors import to_hex
 
         if max_cols < 1:
@@ -200,7 +201,9 @@ class LogPlotter:
                 padding="8px 12px", border="1px solid #cccccc",
             ),
         )
-        self.output = widgets.Output()
+        self.output = self.fig.canvas
+        self.output.layout.overflow = "visible"
+
         self.save_button = widgets.Button(description="Save", icon="save")
         self.save_button.on_click(lambda _: self.save())
         self.ui = widgets.VBox(
@@ -246,12 +249,7 @@ class LogPlotter:
                 ax.set_visible(False)
             self.fig.tight_layout()
 
-        with self.output:
-            self.output.clear_output(wait=True)
-            if visible_keys:
-                display(self.fig)
-            else:
-                print("Select quantities to display." if self.keys else "No logged metrics.")
+        self.fig.canvas.draw_idle()
 
     def save(self, filename="log.png"):
         if not self.axes_by_key:
