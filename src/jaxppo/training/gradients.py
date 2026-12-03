@@ -16,15 +16,16 @@
 # Modifications made by Giovanni Cemin, 2024.
 """Brax training gradient utility functions."""
 
-from typing import Callable, Optional, Tuple, Any
+from collections.abc import Callable
+from typing import Any
 
 import jax
 import optax
 
 
 def loss_and_pgrad(
-    loss_fn: Callable[..., Tuple[jax.Array, Any]],
-    axis_name: Optional[str] = None,
+    loss_fn: Callable[..., tuple[jax.Array, Any]],
+    axis_name: str | None = None,
     has_aux: bool = False,
 ):
     """Calculates the loss and its gradient for a given function.
@@ -48,9 +49,9 @@ def loss_and_pgrad(
 
 
 def gradient_update_fn(
-    loss_fn: Callable[..., Tuple[jax.Array, Any]],
+    loss_fn: Callable[..., tuple[jax.Array, Any]],
     optimizer: optax.GradientTransformation,
-    axis_name: Optional[str] = None,
+    axis_name: str | None = None,
     has_aux: bool = False,
 ):
     """Wrapper of the loss function that apply gradient updates.

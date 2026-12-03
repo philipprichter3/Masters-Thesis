@@ -3,7 +3,6 @@
 See: https://arxiv.org/pdf/1707.06347.pdf
 """
 
-from typing import Tuple
 
 import jax
 import jax.numpy as jnp
@@ -88,7 +87,7 @@ def compute_ppo_loss(
     clipping_epsilon: float = 0.3,
     normalize_advantage: bool = True,
     vf_coefficient: float = 0.5,
-) -> Tuple[types.Array, types.Metrics]:
+) -> tuple[types.Array, types.Metrics]:
     """Computes PPO loss.
 
     Args:

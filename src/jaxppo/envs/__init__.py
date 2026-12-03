@@ -6,7 +6,16 @@ An environment subclasses `Env` (see `base.py`) and implements a pure-JAX
 """
 
 from jaxppo.envs import spaces
-from jaxppo.envs.base import Action, Done, Env, Info, Observation, Reward, State, Wrapper
+from jaxppo.envs.base import (
+    Action,
+    Done,
+    Env,
+    Info,
+    Observation,
+    Reward,
+    State,
+    Wrapper,
+)
 from jaxppo.envs.cartpole import CartPole
 from jaxppo.envs.wrappers import training
 

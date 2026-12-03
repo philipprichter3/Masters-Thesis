@@ -15,8 +15,10 @@
 """Logger for training metrics."""
 
 import collections
-from jax import numpy as jnp
+
 import numpy as np
+from jax import numpy as jnp
+
 from jaxppo.training.utils import log_info
 
 

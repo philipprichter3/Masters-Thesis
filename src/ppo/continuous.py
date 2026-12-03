@@ -10,36 +10,70 @@ from jaxppo.training.ppo.networks import PPONetworks
 
 
 class SquashedGaussian(ParametricDistribution):
+
     def __init__(self, low, high):
+
         self.mid = jnp.asarray((high + low) / 2)
         self.scale = jnp.asarray((high - low) / 2)
+
         super().__init__(2 * len(low), event_ndims=1)
 
     def create_dist(self, parameters):
-        mean, log_std = jnp.split(parameters, 2, axis=-1)
-        return distrax.Normal(mean, jnp.exp(jnp.clip(log_std, -5., 2.)))
+
+        mean, log_std = jnp.split(
+            parameters, 
+            2, 
+            axis=-1
+        )
+
+        return distrax.Normal(
+            mean, 
+            jnp.exp(jnp.clip(log_std, 5., 2.))
+        )
 
     def postprocess(self, raw):
+
         return self.mid + self.scale * jnp.tanh(raw)
 
     def mode(self, parameters):
-        return self.postprocess(self.create_dist(parameters).mode())
+
+        return self.postprocess(
+            self.create_dist(parameters).mode()
+        )
 
     def entropy(self, parameters, seed):
-        # Monte Carlo estimate of differential entropy in physical action units.
+
         dist = self.create_dist(parameters)
         raw = dist.sample(seed=seed)
         jac = jnp.log(self.scale) + 2 * (jnp.log(2.) - raw - jax.nn.softplus(-2 * raw))
+
         return jnp.sum(dist.entropy() + jac, axis=-1)
 
-    # Inherited log_prob and KL operate on the latent Gaussian. The fixed
-    # bijection cancels in PPO likelihood ratios and KL.
-
 def make_networks(obs_shape, action_space, hidden_sizes):
-    dist = SquashedGaussian(action_space.low, action_space.high)
-    module = networks.MLP(tuple(hidden_sizes) + (dist.param_size,), activation=nn.swish)
+
+    dist = SquashedGaussian(
+        action_space.low, 
+        action_space.high
+    )
+
+    module = networks.MLP(
+        tuple(hidden_sizes) + (dist.param_size,), 
+        activation=nn.swish
+    )
+
     policy = networks.FeedForwardNetwork(
         init=lambda key: module.init(key, jnp.zeros((1,) + obs_shape)),
-        apply=lambda params, obs, **kwargs: module.apply(params, obs))
-    value = networks.make_value_network(obs_shape, hidden_sizes, activation=nn.swish)
-    return PPONetworks(policy, value, dist)
+        apply=lambda params, obs, **kwargs: module.apply(params, obs)
+    )
+    
+    value = networks.make_value_network(
+        obs_shape, 
+        hidden_sizes, 
+        activation=nn.swish
+    )
+
+    return PPONetworks(
+        policy, 
+        value, 
+        dist
+    )

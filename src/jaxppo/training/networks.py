@@ -2,14 +2,14 @@
 
 """Network definitions."""
 
-import jax
 import dataclasses
-import jax.numpy as jnp
+from collections.abc import Callable, Sequence
+from typing import Any
 
-from typing import Any, Callable, Sequence
+import jax
+import jax.numpy as jnp
 from flax import linen as nn
 
-from jaxppo.training import types
 from jaxppo.envs import spaces
 
 ActivationFn = Callable[[jnp.ndarray], jnp.ndarray]

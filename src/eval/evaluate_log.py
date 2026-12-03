@@ -5,6 +5,8 @@ import math
 import matplotlib.pyplot as plt
 from IPython.display import display
 
+#simple interactable plotter class for logs
+#written mainly by LLM
 
 class LogPlotter:
     """Interactive comparison of scalar histories from one or more training logs."""

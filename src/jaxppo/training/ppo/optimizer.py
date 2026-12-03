@@ -1,12 +1,12 @@
 """Optimizers for PPO."""
 
-from typing import Any, Dict, Optional, Union
+from typing import Any
 
 import optax
 
 
 def create_optimizer(
-    learning_rate_schedule: Optional[Union[str, Dict[str, Any]]],
+    learning_rate_schedule: str | dict[str, Any] | None,
     learning_rate: float,
     total_steps: int,
 ):

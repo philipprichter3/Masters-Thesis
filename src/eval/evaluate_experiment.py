@@ -12,7 +12,8 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize, to_hex
 from matplotlib.lines import Line2D
 
-#simple interactable plotter class for experiments, written mainly by LLM
+#simple interactable plotter class for experiments
+#written mainly by LLM
 
 class ExperimentPlotter:
 

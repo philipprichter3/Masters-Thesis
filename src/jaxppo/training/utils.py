@@ -1,6 +1,6 @@
 """Logging helpers for training."""
 
-from typing import Mapping
+from collections.abc import Mapping
 
 import jax
 from tabulate import tabulate

@@ -10,19 +10,17 @@ NOTE: These wrappers are designed for a single environment, with `vmap` applied 
 for batching.
 """
 
-from typing import Optional, Dict
 
 import chex
 import jax
 from flax import struct
-from jax import lax
 from jax import numpy as jnp
 
-from jaxppo.envs.base import Wrapper, State, Action, Env
+from jaxppo.envs.base import Action, Env, State, Wrapper
 
 
 def wrap(
-    env: Env, episode_length: int = 1000, num_envs: Optional[int] = None
+    env: Env, episode_length: int = 1000, num_envs: int | None = None
 ) -> Wrapper:
     """Common wrapper pattern for all training agents.
 
@@ -48,7 +46,7 @@ def wrap(
 class VmapWrapper(Wrapper):
     """Wrapper to enable vectorized execution of environments."""
 
-    def __init__(self, env: Env, num_envs: Optional[int] = None):
+    def __init__(self, env: Env, num_envs: int | None = None):
         super().__init__(env)
         self.num_envs = num_envs
 
@@ -156,7 +154,7 @@ class EvalMetrics:
         episode_steps: Tracks the step count for the current episode.
     """
 
-    episode_metrics: Dict[str, jax.Array]
+    episode_metrics: dict[str, jax.Array]
     active_episodes: jax.Array
     episode_steps: jax.Array
 

@@ -17,12 +17,13 @@
 """Training acting functions."""
 
 import time
-from typing import Callable, Sequence, Tuple
+from collections.abc import Callable, Sequence
 
 import chex
 import jax
 import jax.numpy as jnp
-from jax.sharding import Mesh, PartitionSpec as P
+from jax.sharding import Mesh
+from jax.sharding import PartitionSpec as P
 
 from jaxppo import envs
 from jaxppo.envs.base import State
@@ -35,7 +36,7 @@ def actor_step(
     policy: Policy,
     key: chex.PRNGKey,
     extra_fields: Sequence[str] = (),
-) -> Tuple[State, Transition]:
+) -> tuple[State, Transition]:
     """Collects data from single environment step."""
     key_policy, key_step = jax.random.split(key)
     actions, policy_extras = policy(key_policy, env_state.observation)
@@ -58,7 +59,7 @@ def generate_unroll(
     key: chex.PRNGKey,
     unroll_length: int,
     extra_fields: Sequence[str] = (),
-) -> Tuple[envs.State, Transition]:
+) -> tuple[envs.State, Transition]:
     """Collect trajectories of given unroll_length."""
 
     def f(carry, unused_t):

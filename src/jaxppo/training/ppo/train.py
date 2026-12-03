@@ -11,7 +11,8 @@ parameters are replicated and gradients are averaged across devices.
 
 import functools
 import time
-from typing import Any, Callable, Dict, Optional, Tuple, Union
+from collections.abc import Callable
+from typing import Any
 
 import chex
 import jax
@@ -19,16 +20,17 @@ import jax.numpy as jnp
 import numpy as np
 import optax
 from flax import struct
-from jax.sharding import Mesh, PartitionSpec as P
+from jax.sharding import Mesh
+from jax.sharding import PartitionSpec as P
 
 from jaxppo import envs
-from jaxppo.utils import format_time
-from jaxppo.training.utils import log_metrics, log_info
 from jaxppo.training import acting, gradients, pmap, types
+from jaxppo.training.logger import EpisodeMetricsLogger
 from jaxppo.training.ppo import losses as ppo_losses
 from jaxppo.training.ppo import networks as ppo_networks
 from jaxppo.training.ppo import optimizer as ppo_optimizer
-from jaxppo.training.logger import EpisodeMetricsLogger
+from jaxppo.training.utils import log_info, log_metrics
+from jaxppo.utils import format_time
 
 Metrics = types.Metrics
 
@@ -80,28 +82,28 @@ def train(
     reward_scaling: float = 1.0,
     clipping_epsilon: float = 0.3,
     gae_lambda: float = 0.95,
-    max_grad_norm: Optional[float] = None,
+    max_grad_norm: float | None = None,
     normalize_advantage: bool = True,
     vf_loss_coefficient: float = 0.5,
-    learning_rate_schedule: Optional[Union[str, Dict[str, Any]]] = None,
+    learning_rate_schedule: str | dict[str, Any] | None = None,
     network_factory: types.NetworkFactory[
         ppo_networks.PPONetworks
     ] = ppo_networks.make_ppo_networks,
     # eval
     num_evals: int = 1,
-    eval_episode_length: Optional[int] = None,
-    eval_env: Optional[envs.Env] = None,
+    eval_episode_length: int | None = None,
+    eval_env: envs.Env | None = None,
     num_eval_envs: int = 128,
     deterministic_eval: bool = False,
     run_evals: bool = True,
     # training metrics
     log_training_metrics: bool = False,
-    training_metrics_steps: Optional[int] = None,
+    training_metrics_steps: int | None = None,
     # callbacks
     progress_fn: Callable[[int, Metrics], None] = lambda *args: None,
     policy_params_fn: Callable[..., None] = lambda *args: None,
     # restoring
-    restore_params: Optional[ppo_networks.PPONetworkParams] = None,
+    restore_params: ppo_networks.PPONetworkParams | None = None,
     restore_value_fn: bool = True,
     seed: int = 0,
 ):
@@ -384,8 +386,8 @@ def train(
         return (optimizer_state, params, key), metrics
 
     def training_step(
-        carry: Tuple[TrainingState, envs.State, chex.PRNGKey], unused_t
-    ) -> Tuple[Tuple[TrainingState, envs.State, chex.PRNGKey], Metrics]:
+        carry: tuple[TrainingState, envs.State, chex.PRNGKey], unused_t
+    ) -> tuple[tuple[TrainingState, envs.State, chex.PRNGKey], Metrics]:
         """Performs single training step of the PPO algorithm.
 
         Args:
@@ -455,7 +457,7 @@ def train(
 
     def training_epoch(
         training_state: TrainingState, state: envs.State, key: chex.PRNGKey
-    ) -> Tuple[TrainingState, envs.State, Metrics]:
+    ) -> tuple[TrainingState, envs.State, Metrics]:
         """Performs a single training epoch for the PPO algorithm.
 
         Args:
@@ -494,7 +496,7 @@ def train(
     # Note that this is NOT a pure jittable method.
     def training_epoch_with_timing(
         training_state: TrainingState, env_state: envs.State, key: chex.PRNGKey
-    ) -> Tuple[TrainingState, envs.State, Metrics]:
+    ) -> tuple[TrainingState, envs.State, Metrics]:
         nonlocal training_walltime
         t = time.time()
         training_state, env_state = _strip_weak_type((training_state, env_state))
@@ -572,7 +574,7 @@ def train(
             training_state.network_params.policy,
             training_metrics={},
         )
-        log_info(f"========= First evaluation =========")
+        log_info("========= First evaluation =========")
         log_metrics(metrics)
         progress_fn(0, metrics)
         cumulative_metrics.append(metrics)

@@ -5,7 +5,8 @@ using distrax distributions.
 """
 
 import abc
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 import distrax
 import jax
@@ -20,7 +21,7 @@ class ParametricDistribution(abc.ABC):
     def __init__(
         self,
         param_size: int,
-        bijector: Optional[distrax.Bijector] = None,
+        bijector: distrax.Bijector | None = None,
         event_ndims: int = 0,
         reparametrizable: bool = True,
     ):
@@ -41,7 +42,6 @@ class ParametricDistribution(abc.ABC):
     @abc.abstractmethod
     def create_dist(self, parameters: types.Array) -> distrax.Distribution:
         """Creates Distrax distribution from parameters."""
-        pass
 
     @property
     def param_size(self) -> int:

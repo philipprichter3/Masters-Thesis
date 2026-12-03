@@ -15,7 +15,8 @@
 """Saving/loading of network parameters and metrics (pickle)."""
 
 import pickle
-from typing import Any, List, Dict
+from typing import Any
+
 from etils import epath
 
 
@@ -32,20 +33,20 @@ def save_params(path: str, params: Any):
         fout.write(pickle.dumps(params))
 
 
-def save_metrics(path: str, metrics: List[Dict[str, Any]]):
+def save_metrics(path: str, metrics: list[dict[str, Any]]):
     """Saves training/eval metrics."""
     with epath.Path(path).open("wb") as fout:
         fout.write(pickle.dumps(metrics))
 
 
-def load_metrics(path: str) -> List[Dict[str, Any]]:
+def load_metrics(path: str) -> list[dict[str, Any]]:
     """Loads training/eval metrics."""
     with epath.Path(path).open("rb") as fin:
         buf = fin.read()
     return pickle.loads(buf)
 
 
-def append_metrics(path: str, new_metrics: List[Dict[str, Any]]):
+def append_metrics(path: str, new_metrics: list[dict[str, Any]]):
     """Appends new metrics to existing metrics file."""
     metrics_path = epath.Path(path)
     if metrics_path.exists():

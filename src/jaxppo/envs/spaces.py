@@ -20,9 +20,10 @@ Classes:
 """
 
 import collections
-from typing import Any, Union, Sequence
-import chex
+from collections.abc import Sequence
+from typing import Any
 
+import chex
 import jax
 import jax.numpy as jnp
 
@@ -131,8 +132,8 @@ class Box(Space):
 
     def __init__(
         self,
-        low: Union[jnp.ndarray, float],
-        high: Union[jnp.ndarray, float],
+        low: jnp.ndarray | float,
+        high: jnp.ndarray | float,
         shape: Any,  # Tuple[int],
         dtype: jnp.dtype = jnp.float32,
     ):

@@ -2,16 +2,14 @@
 
 """PPO networks with discrete actions."""
 
-from typing import Sequence, Tuple
-from flax import linen, struct
-import jax
-import jax.numpy as jnp
+from collections.abc import Sequence
+
 import chex
+import jax
+from flax import linen, struct
 
 from jaxppo.envs import base, spaces
-from jaxppo.training import distribution
-from jaxppo.training import networks
-from jaxppo.training import types
+from jaxppo.training import distribution, networks, types
 
 
 @struct.dataclass
@@ -40,7 +38,7 @@ def make_inference_fn(ppo_networks: PPONetworks):
 
         def policy(
             key: chex.PRNGKey, observations: types.Observation
-        ) -> Tuple[types.Action, types.Extra]:
+        ) -> tuple[types.Action, types.Extra]:
             k1, k2 = jax.random.split(key)
             logits = policy_network.apply(
                 params, observations, train=train, rngs={"dropout": k1}

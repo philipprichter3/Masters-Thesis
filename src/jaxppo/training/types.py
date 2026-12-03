@@ -6,7 +6,8 @@ Note: `typing.Protocol` defines structural types: any callable with a matching
 signature is accepted, without inheriting from the protocol class.
 """
 
-from typing import Any, Mapping, NamedTuple, Protocol, Tuple, TypeAlias, TypeVar
+from collections.abc import Mapping
+from typing import Any, NamedTuple, Protocol, TypeAlias, TypeVar
 
 import chex
 import jax
@@ -39,7 +40,7 @@ class Policy(Protocol):
         self,
         key: chex.PRNGKey,
         observations: Observation,
-    ) -> Tuple[Action, Extra]: ...
+    ) -> tuple[Action, Extra]: ...
 
 
 class NetworkFactory(Protocol[NetworkType]):
