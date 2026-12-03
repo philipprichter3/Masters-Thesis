@@ -6,8 +6,7 @@ JIT compilation support, and state encapsulation.
 """
 
 import abc
-from collections.abc import Mapping
-from typing import Any, TypeAlias
+from typing import Any, Dict, List, Mapping, TypeAlias, Union, Tuple
 
 import chex
 import jax
@@ -17,13 +16,13 @@ from jax.typing import ArrayLike
 from jaxppo.envs.spaces import Space
 
 # --- Type Aliases ---
-EnvState: TypeAlias = Mapping[str, jax.Array | float | int]
+EnvState: TypeAlias = Mapping[str, Union[jax.Array, float, int]]
 Observation: TypeAlias = jax.Array
-ObservationShape: TypeAlias = tuple[int, ...]
+ObservationShape: TypeAlias = Tuple[int, ...]
 Reward: TypeAlias = float
 Action: TypeAlias = jax.Array
 Done: TypeAlias = bool
-Info: TypeAlias = dict[str, Any]
+Info: TypeAlias = Dict[str, Any]
 
 
 @struct.dataclass
@@ -43,8 +42,8 @@ class State:
     observation: Observation
     reward: Reward
     done: Done
-    metrics: dict[str, ArrayLike] = struct.field(default_factory=dict)
-    info: dict[str, Any] = struct.field(default_factory=dict)
+    metrics: Dict[str, ArrayLike] = struct.field(default_factory=dict)
+    info: Dict[str, Any] = struct.field(default_factory=dict)
 
 
 class Env(abc.ABC):
@@ -56,7 +55,7 @@ class Env(abc.ABC):
     The API is inspired by [brax](https://github.com/google/brax/blob/main/brax/envs/base.py).
     """
 
-    __pytree_ignore__: list[str] = []
+    __pytree_ignore__: List[str] = []
 
     @abc.abstractmethod
     def reset(
@@ -72,6 +71,7 @@ class Env(abc.ABC):
         Returns:
             State: The environment's initial state, including all components.
         """
+        pass
 
     @abc.abstractmethod
     def step(
@@ -91,6 +91,7 @@ class Env(abc.ABC):
         Returns:
             State: The updated environment state after applying the action.
         """
+        pass
 
     @abc.abstractmethod
     def _get_obs(
@@ -106,6 +107,7 @@ class Env(abc.ABC):
         Returns:
             Observation: The agent's current observation.
         """
+        pass
 
     @abc.abstractmethod
     def _get_info(
@@ -121,6 +123,7 @@ class Env(abc.ABC):
         Returns:
             Info: A dictionary with additional metadata.
         """
+        pass
 
     def _tree_flatten(self):
         """
@@ -173,26 +176,31 @@ class Env(abc.ABC):
     @abc.abstractmethod
     def num_actions(self) -> int:
         """Returns the number of valid actions in the environment."""
+        pass
 
     @property
     @abc.abstractmethod
     def action_space(self) -> Space:
         """Returns the action space of the environment."""
+        pass
 
     @property
     @abc.abstractmethod
     def observation_shape(self) -> ObservationShape:
         """Returns the shape of observations expected by an agent."""
+        pass
 
     @property
     @abc.abstractmethod
     def observation_space(self) -> Space:
         """Returns the observation space of the environment."""
+        pass
 
     @property
     @abc.abstractmethod
     def state_space(self) -> Space:
         """Returns the internal state space of the environment."""
+        pass
 
 
 

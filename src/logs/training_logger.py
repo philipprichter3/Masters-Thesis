@@ -1,6 +1,6 @@
 
 import numpy as np
-import torch
+import pickle
 
 from logs.log import Log
 
@@ -144,18 +144,17 @@ class TrainingLogger:
 
     def save(self, path):
 
-        torch.save(self.state_dict(), path)
+        with open(path, "wb") as file:
+            pickle.dump(self.state_dict(), file, protocol=pickle.HIGHEST_PROTOCOL)
 
     @classmethod
     def load(cls, path, hyper_params):
 
         logger = cls(hyper_params)
 
-        state = torch.load(
-            path,
-            map_location="cpu",
-            weights_only=False,
-        )
+        # Only load trusted local experiment files.
+        with open(path, "rb") as file:
+            state = pickle.load(file)
 
         logger.load_state_dict(state)
 

@@ -56,7 +56,7 @@ class CartPole(Env):
         x, x_dot, theta, theta_dot = jax.random.uniform(
             key, shape=(4,), minval=-0.05, maxval=0.05
         )
-        env_state = {"x": x, "x_dot": x_dot, "theta": theta, "theta_dot": theta_dot}
+        env_state = dict(x=x, x_dot=x_dot, theta=theta, theta_dot=theta_dot)
         return State(
             env_state=env_state,
             observation=self._get_obs(env_state),
@@ -81,12 +81,12 @@ class CartPole(Env):
         )
         xacc = temp - self.polemass_length * thetaacc * costheta / self.total_mass
 
-        env_state = {
-            "x": s["x"] + self.tau * s["x_dot"],
-            "x_dot": s["x_dot"] + self.tau * xacc,
-            "theta": s["theta"] + self.tau * s["theta_dot"],
-            "theta_dot": s["theta_dot"] + self.tau * thetaacc,
-        }
+        env_state = dict(
+            x=s["x"] + self.tau * s["x_dot"],
+            x_dot=s["x_dot"] + self.tau * xacc,
+            theta=s["theta"] + self.tau * s["theta_dot"],
+            theta_dot=s["theta_dot"] + self.tau * thetaacc,
+        )
         done = (jnp.abs(env_state["x"]) > self.x_threshold) | (
             jnp.abs(env_state["theta"]) > self.theta_threshold_radians
         )

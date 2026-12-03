@@ -18,19 +18,3 @@ def objective_weights(
 
     return \
         end + (start - end) / (1.0 + np.exp((step - mean) / width))
-
-
-def target_entropy(
-        step: int, 
-        h_start,
-        h_end,
-        h_decay
-    ) -> float:
-
-    decay = float(h_decay)
-
-    return float(
-        h_end
-        + (h_start - h_end)
-        * np.exp(-step / decay)
-    )

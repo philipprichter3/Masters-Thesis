@@ -3,13 +3,12 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-import torch
-
 from environments.classes.closed_schroedinger_env import CLosed_Schroedinger_Env
 from environments.classes.lindblad_env import Lindblad_Environment
+from environments.classes.montecarlo_env import MonteCarlo_Environment
 from environments.qm_env_wrapper import GymEnvironment
 from logs.training_logger import TrainingLogger
-from sac.sac import SAC
+from ppo.ppo import PPO
 
 # ======================================================================
 # ============================= PARAMETERS ============================
@@ -17,6 +16,7 @@ from sac.sac import SAC
 
 ENV_REGISTRY = {
     "lindblad": Lindblad_Environment,
+    "montecarlo": MonteCarlo_Environment,
     "closed_schroedinger": CLosed_Schroedinger_Env
 }
 
@@ -28,7 +28,7 @@ EXPERIMENTS_DIR = PROJECT_ROOT / "local/experiments"
 # ======================================================================
 
 def save_experiment(
-    agent: SAC,
+    agent: PPO,
     env: GymEnvironment,
     *,
     env_params: dict,
@@ -52,7 +52,10 @@ def save_experiment(
         None,
     )
 
+    if env_type is None:
+        raise ValueError("Unregistered environment type")
     metadata = {
+        "algorithm": "ppo",
         "saved_at_utc": saved_at.isoformat(),
         "env_type": env_type,
         "env_params": env_params,
@@ -72,9 +75,9 @@ def save_experiment(
         exist_ok=False,
     )
 
-    agent.save(directory / "agent.pt")
+    agent.save(directory / "agent.msgpack")
 
-    logger.save(directory / "logger.pt")
+    logger.save(directory / "logger.pkl")
 
     (directory / "metadata.json").write_text(
         metadata_json + "\n",
@@ -117,6 +120,9 @@ def load_experiment(experiment_id):
 
     metadata = read_experiment_metadata(experiment_id)
 
+    if metadata.get("algorithm") != "ppo":
+        raise ValueError("This branch only supports PPO experiments")
+
     env_type = metadata["env_type"]
 
     env_class = ENV_REGISTRY[env_type]
@@ -128,22 +134,14 @@ def load_experiment(experiment_id):
         metadata["hyper_params"],
     )
 
-    use_cuda = (
-        bool(metadata["hyper_params"].get("USE_CUDA", False))
-        and torch.cuda.is_available()
-    )
-
-    agent = SAC.load(
-        directory / "agent.pt",
+    agent = PPO.load(
+        directory / "agent.msgpack",
         gym_env.observation_space,
         gym_env.action_space,
-        use_cuda=use_cuda,
-        hidden_sizes=metadata["hyper_params"].get(
-            "HIDDEN_SIZES", (512, 256)
-        ),
+        hidden_sizes=metadata["hyper_params"].get("HIDDEN_SIZES", (512, 256)),
     )
 
-    logger_path = directory / "logger.pt"
+    logger_path = directory / "logger.pkl"
 
     logger = (
         TrainingLogger.load(
