@@ -54,6 +54,7 @@ def save_experiment(
 
     if env_type is None:
         raise ValueError("Unregistered environment type")
+    
     metadata = {
         "algorithm": "ppo",
         "saved_at_utc": saved_at.isoformat(),
