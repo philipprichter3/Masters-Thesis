@@ -14,11 +14,15 @@ class PPO:
 
     def __init__(self, observation_space, action_space, hidden_sizes=(512, 256), seed=0):
 
+        #make actor and critic networks
+
         self.networks = make_networks(
             observation_space.shape, 
             action_space, 
             hidden_sizes
         )
+
+        #initialize trainable parameters
 
         self.key, p, v = jax.random.split(jax.random.PRNGKey(seed), 3)
 
@@ -26,6 +30,8 @@ class PPO:
             self.networks.policy_network.init(p), 
             self.networks.value_network.init(v)
         )
+
+        #compile relevant JAX kernels
 
         self._infer = jax.jit(
             lambda params, 

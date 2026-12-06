@@ -20,11 +20,15 @@ class SquashedGaussian(ParametricDistribution):
 
     def create_dist(self, parameters):
 
+        #get mean and log_std from actor output
+
         mean, log_std = jnp.split(
             parameters, 
             2, 
             axis=-1
         )
+
+        #sample the resulting distribution for some unprocessed action 
 
         return distrax.Normal(
             mean, 
@@ -32,6 +36,8 @@ class SquashedGaussian(ParametricDistribution):
         )
 
     def postprocess(self, raw):
+
+        #given some unprocessed action, remap to tanh function (strictly [min_u, max_u])
 
         return self.mid + self.scale * jnp.tanh(raw)
 
@@ -51,10 +57,14 @@ class SquashedGaussian(ParametricDistribution):
 
 def make_networks(obs_shape, action_space, hidden_sizes):
 
+    #squashed gaussian action distribution
+
     dist = SquashedGaussian(
         action_space.low, 
         action_space.high
     )
+
+    #actor NN is created
 
     module = networks.MLP(
         tuple(hidden_sizes) + (dist.param_size,), 
@@ -65,12 +75,16 @@ def make_networks(obs_shape, action_space, hidden_sizes):
         init=lambda key: module.init(key, jnp.zeros((1,) + obs_shape)),
         apply=lambda params, obs, **kwargs: module.apply(params, obs)
     )
-    
+
+    #critic NN is created
+
     value = networks.make_value_network(
         obs_shape, 
         hidden_sizes, 
         activation=nn.swish
     )
+
+    #group policy and critic NNs, return
 
     return PPONetworks(
         policy, 

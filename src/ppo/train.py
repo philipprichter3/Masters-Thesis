@@ -19,27 +19,20 @@ def train(env, hyper_params, seed=0, steps=5000):
     agent = PPO(
         env.observation_space, 
         env.action_space, 
-        hyper_params.get('HIDDEN_SIZES', (512, 256)), 
+        hyper_params['HIDDEN_SIZES'], 
         seed
     )
 
     logger = TrainingLogger(hyper_params)
 
-    unroll = int(hyper_params.get('UNROLL_LENGTH', 32))
+    unroll = hyper_params['UNROLL_LENGTH']
+    chunks = hyper_params['NUM_MINIBATCHES']
+    batch = hyper_params['BATCH_SIZE']
+    epochs = hyper_params['NUM_UPDATES_PER_BATCH']
 
-    chunks = int(hyper_params.get('NUM_MINIBATCHES', 4))
-
-    batch = int(hyper_params.get('BATCH_SIZE', 8))  # sequences per minibatch
-
-    epochs = int(hyper_params.get('NUM_UPDATES_PER_BATCH', 4))
-
-    if min(unroll, chunks, batch, epochs, steps) <= 0:
-
-        raise ValueError('Positive rollout and training sizes required')
-    
     optimizer = optax.chain(
-        optax.clip_by_global_norm(hyper_params.get('MAX_GRAD_NORM', .5)), 
-        optax.adam(hyper_params.get('LR', 3e-4))
+        optax.clip_by_global_norm(hyper_params['MAX_GRAD_NORM']), 
+        optax.adam(hyper_params['LR'])
     )
 
     state = optimizer.init(agent.params)
@@ -47,11 +40,11 @@ def train(env, hyper_params, seed=0, steps=5000):
     loss = functools.partial(
         compute_ppo_loss, 
         ppo_network=agent.networks,
-        discounting=hyper_params.get('GAMMA', .993), 
-        gae_lambda=hyper_params.get('GAE_LAMBDA', .95),
-        clipping_epsilon=hyper_params.get('CLIPPING_EPSILON', .2),
-        entropy_cost=hyper_params.get('ENTROPY_COST', .001),
-        vf_coefficient=hyper_params.get('VF_LOSS_COEFFICIENT', .5)
+        discounting=hyper_params['GAMMA'], 
+        gae_lambda=hyper_params['GAE_LAMBDA'],
+        clipping_epsilon=hyper_params['CLIPPING_EPSILON'],
+        entropy_cost=hyper_params['ENTROPY_COST'],
+        vf_coefficient=hyper_params['VF_LOSS_COEFFICIENT']
     )
 
     @jax.jit
@@ -80,7 +73,13 @@ def train(env, hyper_params, seed=0, steps=5000):
 
         while t < steps:
 
+            #iterations in each batch
+
             length = min(unroll, steps-t)
+
+            #num of minibatches * batch count = length
+            #->for i in count for j in length step env, record data
+            #when this is done use data to train PPO
 
             count = min(batch*chunks, (steps-t)//length)
 
@@ -92,13 +91,16 @@ def train(env, hyper_params, seed=0, steps=5000):
 
                 for _ in range(length):
 
+                    #sample the action from the agent
+
                     action, extra = agent.sample(obs)
 
-                    next_obs, _, done, truncated, info = env.step(np.asarray(action, dtype=np.float32))
+                    #progress the quantum simulation
 
-                    if truncated:
-                        raise NotImplementedError('Current quantum wrapper never truncates; time-limit bootstrapping needs adaptation')
-                    
+                    next_obs, _, done, _, info = env.step(np.asarray(action, dtype=np.float32))
+
+                    #compute weighted reward
+
                     weights = objective_weights(
                         t+1, 
                         hyper_params.get('C_START', [0.,1.]), 
@@ -108,6 +110,8 @@ def train(env, hyper_params, seed=0, steps=5000):
                     )
 
                     reward = float(np.dot(weights, info['objectives']))
+
+                    #create history needed for PPO optimization for current unroll length
 
                     seq.append(Transition(
                         obs, 
@@ -138,11 +142,15 @@ def train(env, hyper_params, seed=0, steps=5000):
 
                     progress.update(1)
 
+                #add seq to rows
+
                 rows.append(
                     jax.tree_util.tree_map(
                         lambda *xs: jnp.stack(xs), 
                         *seq
                     ))
+
+            #create treemap of data (which consists of rows which consists of seq)
 
             data = jax.tree_util.tree_map(
                 lambda *xs: jnp.stack(xs), 
@@ -150,6 +158,8 @@ def train(env, hyper_params, seed=0, steps=5000):
             )
 
             metrics_list = []
+
+            #epochs = NUM_UPDATES_PER_BATCH -> update PPO epochs times using the batched data, afterwards clear batch
 
             for _ in range(epochs):
 
