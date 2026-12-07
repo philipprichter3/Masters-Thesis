@@ -115,28 +115,67 @@ class LogPlotter:
         if visible_keys:
             ncols = min(self.max_cols, len(visible_keys))
             nrows = math.ceil(len(visible_keys) / ncols)
-            self.fig.set_size_inches(self.fig_width * ncols, self.fig_height * nrows)
+            self.fig.set_size_inches(
+                self.fig_width * ncols,
+                self.fig_height * nrows,
+            )
             axes = self.fig.subplots(nrows, ncols, sharex=True, squeeze=False)
+
+            legend_handles = {}
 
             for ax, key in zip(axes.flat, visible_keys):
                 self.axes_by_key[key] = ax
+
                 for name in visible_logs:
                     log = self.logs[name]
                     if key not in log.history:
                         continue
-                    ax.plot(log.steps, log.history[key], label=str(name),
-                            color=self.colors[name], lw=1.5,
-                            marker=".", markersize=3)
+
+                    line, = ax.plot(
+                        log.steps, log.history[key],
+                        label=str(name),
+                        color=self.colors[name],
+                        lw=1.5,
+                        marker=".",
+                        markersize=3,
+                    )
+                    legend_handles[name] = line
+
                 ax.set_title(str(key))
                 ax.set_xlabel("Training step")
                 ax.set_ylabel(str(key))
                 ax.grid(True, alpha=0.3)
-                if ax.lines:
-                    ax.legend()
 
             for ax in axes.flat[len(visible_keys):]:
                 ax.set_visible(False)
-            self.fig.tight_layout()
+
+            if legend_handles:
+                names = [name for name in visible_logs if name in legend_handles]
+                legend_ncols = min(5, len(names))
+                legend_nrows = math.ceil(len(names) / legend_ncols)
+                legend_height = 0.3 * legend_nrows + 0.2
+                plot_height = self.fig_height * nrows
+                total_height = plot_height + legend_height
+
+                self.fig.set_size_inches(
+                    self.fig_width * ncols,
+                    total_height,
+                )
+
+                self.fig.legend(
+                    handles=[legend_handles[name] for name in names],
+                    labels=[str(name) for name in names],
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 0.01),
+                    ncol=legend_ncols,
+                    frameon=False,
+                )
+
+                self.fig.tight_layout(
+                    rect=(0, legend_height / total_height, 1, 1)
+                )
+            else:
+                self.fig.tight_layout()
 
         self.fig.canvas.draw_idle()
 
