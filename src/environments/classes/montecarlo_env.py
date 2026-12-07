@@ -16,8 +16,8 @@ class MonteCarlo_Environment(Environment):
         params
     ):
 
-        self.ntraj = params["ntraj"]
-        self.seed = params["seed"]
+        self.ntraj = params.get("ntraj", 50)
+        self.seed = params.get("seed", 0)
 
         super().__init__(
             params
@@ -122,14 +122,62 @@ class MonteCarlo_Environment(Environment):
         """average ergotropy of conditional battery states"""
 
         return float(np.mean([
-            self.ergotropy(space=space, rho_b=psi.ptrace(1))
+            self.ergotropy(space=space, rho=psi)
             for psi in self.psis
         ]))
 
-# ============================================================
-# ================= RL UTILS ========================
-# ============================================================
+# ======================================================================
+# ============================= RL UTILS ============================
+# ======================================================================
 
     def observe(self, type : str = "default"):
 
-        return
+        if type == "reduced":
+
+            return self.observe_reduced()
+
+        elif type == "diagonal":
+
+            return self.observe_diag()
+
+        elif type == "reduced_diagonal":
+
+            return self.observe_reduced_diag()
+
+        return self.observe_full()
+
+# ======================================================================
+# ============================= OBSERVATIONS ============================
+# ======================================================================
+
+    def observe_full(self):
+
+        rho = self.rho.full().ravel()
+
+        return np.concatenate((
+            rho.real,
+            rho.imag,
+        )).astype(np.float32)
+
+    def observe_reduced(self):
+
+        rho_b = self.battery_state().full().ravel()
+
+        return np.concatenate((
+            rho_b.real, 
+            rho_b.imag
+        )).astype(np.float32)
+
+    def observe_diag(self):
+
+        return np.diag(
+            self.rho.full()
+        ).real.astype(np.float32)
+
+    def observe_reduced_diag(self):
+
+        rho_b = self.battery_state()
+
+        return np.diag(
+            rho_b.full()
+        ).real.astype(np.float32)
